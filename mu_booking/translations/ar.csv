@@ -280,3 +280,11 @@ AM,صباحاً
 PM,مساءً
 Row #{0}: Please select a Product or Service.,السطر #{0}: يرجى اختيار المنتج أو الخدمة.
 Row #{0}: Please select an Asset.,السطر #{0}: يرجى اختيار الأصل.
+Cancel Booking,إلغاء الحجز
+Are you sure you want to cancel this booking?,هل أنت متأكد من إلغاء هذا الحجز؟
+Delete Booking,حذف الحجز
+Are you sure you want to permanently delete this booking?,هل أنت متأكد من حذف هذا الحجز نهائياً؟
+Booking deleted.,تم حذف الحجز.
+Cancel & Delete,إلغاء وحذف الحجز
+Are you sure you want to cancel and permanently delete this booking?,هل أنت متأكد من إلغاء وحذف هذا الحجز نهائياً؟
+Booking cancelled and deleted.,تم إلغاء الحجز وحذفه.

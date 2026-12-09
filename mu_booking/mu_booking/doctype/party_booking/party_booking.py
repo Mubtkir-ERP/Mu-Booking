@@ -61,7 +61,13 @@ BOOKING_ACTIONS = {
 CONFIRM_ROLES = [ROLE_OFFICER, ROLE_MANAGER]
 CANCEL_ROLES = [ROLE_OFFICER, ROLE_MANAGER]
 INSTALL_ROLES = [ROLE_INSTALLER, ROLE_MANAGER]
-CANCELLABLE_STATUSES = (STATUS_CONFIRMED, STATUS_SCHEDULED)
+CANCELLABLE_STATUSES = (
+    STATUS_CONFIRMED,
+    STATUS_SCHEDULED,
+    STATUS_EXECUTED,
+    STATUS_PENDING_RETURN,
+    STATUS_CLOSED,
+)
 RETURN_ROLES = [ROLE_ACCOUNTANT, ROLE_MANAGER]
 
 
@@ -560,6 +566,10 @@ class PartyBooking(Document):
         """Revert asset status to Available, but only if it was Booked (not Damaged)."""
         self.update_asset_status_on_cancel()
 
+    def on_trash(self):
+        """Remove linked reminder logs so deleting a booking is not blocked by reminders."""
+        frappe.db.delete("Party Booking Reminder", {"booking": self.name})
+
     def set_status(self, status, **extra_values):
         """Persist a new lifecycle status on a submitted booking and log it in the timeline."""
         if "installation_manager" in extra_values and extra_values["installation_manager"]:
@@ -618,7 +628,14 @@ class PartyBooking(Document):
             if current_status == "Booked":
                 other_active = get_active_bookings_holding([asset_name], exclude=self.name)
                 if not other_active.get(asset_name):
-                    frappe.db.set_value("Asset", asset_name, "party_booking_status", "Available")
+                    frappe.db.set_value(
+                        "Asset",
+                        asset_name,
+                        {
+                            "party_booking_status": "Available",
+                            "current_booking_holder": "",
+                        },
+                    )
 
         for d in self.assets:
             if d.asset_name:
@@ -963,7 +980,14 @@ def get_allowed_actions(name):
         "can_confirm": doc.docstatus == 0 and user_has_role(CONFIRM_ROLES),
         "can_cancel": doc.docstatus == 1
         and doc.status in CANCELLABLE_STATUSES
-        and user_has_role(CANCEL_ROLES),
+        and user_has_role(CANCEL_ROLES)
+        and doc.has_permission("cancel"),
+        "can_delete": doc.docstatus in (0, 2) and doc.has_permission("delete"),
+        "can_cancel_and_delete": doc.docstatus == 1
+        and doc.status in CANCELLABLE_STATUSES
+        and user_has_role(CANCEL_ROLES)
+        and doc.has_permission("cancel")
+        and doc.has_permission("delete"),
         "can_create_return": doc.docstatus == 1
         and doc.status == STATUS_PENDING_RETURN
         and user_has_role(RETURN_ROLES)
@@ -1308,3 +1332,17 @@ def send_booking_notification(doc, roles=None, employee_id=None, subject="", mes
                 }).insert(ignore_permissions=True)
     except Exception:
         frappe.log_error(frappe.get_traceback(), "Mu Booking Internal Notification Error")
+
+
+@frappe.whitelist()
+def cancel_and_delete_booking(name):
+    """Cancel a submitted Party Booking (if needed) and permanently delete it."""
+    doc = frappe.get_doc("Party Booking", name)
+    if doc.docstatus == 1:
+        doc.check_permission("cancel")
+        if not user_has_role(CANCEL_ROLES):
+            frappe.throw(_("Only the Booking Officer can cancel a booking."), frappe.PermissionError)
+        doc.cancel()
+    doc.check_permission("delete")
+    frappe.delete_doc("Party Booking", name)
+    return {"status": "deleted", "name": name}

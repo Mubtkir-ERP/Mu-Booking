@@ -39,11 +39,13 @@ frappe.ui.form.on("Party Booking", {
 			frm.add_child("assets", { entry_type: "Asset" });
 			frm.refresh_field("assets");
 		}
-		if (frm.doc.party_date && !frm.doc.party_day) {
-			update_party_day(frm);
-		}
-		if (frm.doc.party_time && !frm.doc.party_time_12h) {
-			sync_main_time_fields(frm, "time");
+		if (frm.doc.docstatus === 0) {
+			if (frm.doc.party_date && !frm.doc.party_day) {
+				update_party_day(frm);
+			}
+			if (frm.doc.party_time && !frm.doc.party_time_12h) {
+				sync_main_time_fields(frm, "time");
+			}
 		}
 	},
 
@@ -327,6 +329,9 @@ function sync_session_time_fields(cdt, cdn, source) {
 }
 
 function refresh_all_assets_availability(frm) {
+	if (frm.doc.docstatus !== 0) {
+		return;
+	}
 	(frm.doc.assets || []).forEach((row) => {
 		if ((row.entry_type || "Asset") === "Asset" && row.asset_name) {
 			update_and_check_asset_row(frm, row, false);
@@ -634,6 +639,60 @@ function render_action_buttons(frm) {
 				() => {
 					frappe.confirm(__("Are you sure you want to cancel this booking?"), () =>
 						frm.savecancel()
+					);
+				},
+				"btn-danger"
+			);
+		}
+
+		if (r.can_cancel_and_delete) {
+			add_styled_button(
+				frm,
+				__("Cancel & Delete"),
+				() => {
+					frappe.confirm(
+						__("Are you sure you want to cancel and permanently delete this booking?"),
+						() => {
+							frappe
+								.xcall(
+									"mu_booking.mu_booking.doctype.party_booking.party_booking.cancel_and_delete_booking",
+									{ name: frm.doc.name }
+								)
+								.then(() => {
+									frappe.show_alert({
+										message: __("Booking cancelled and deleted."),
+										indicator: "green",
+									});
+									frappe.set_route("List", "Party Booking");
+								});
+						}
+					);
+				},
+				"btn-danger"
+			);
+		}
+
+		if (r.can_delete) {
+			add_styled_button(
+				frm,
+				__("Delete Booking"),
+				() => {
+					frappe.confirm(
+						__("Are you sure you want to permanently delete this booking?"),
+						() => {
+							frappe
+								.xcall("frappe.client.delete", {
+									doctype: "Party Booking",
+									name: frm.doc.name,
+								})
+								.then(() => {
+									frappe.show_alert({
+										message: __("Booking deleted."),
+										indicator: "green",
+									});
+									frappe.set_route("List", "Party Booking");
+								});
+						}
 					);
 				},
 				"btn-danger"
