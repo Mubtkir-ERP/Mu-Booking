@@ -982,12 +982,6 @@ def get_allowed_actions(name):
         and doc.status in CANCELLABLE_STATUSES
         and user_has_role(CANCEL_ROLES)
         and doc.has_permission("cancel"),
-        "can_delete": doc.docstatus in (0, 2) and doc.has_permission("delete"),
-        "can_cancel_and_delete": doc.docstatus == 1
-        and doc.status in CANCELLABLE_STATUSES
-        and user_has_role(CANCEL_ROLES)
-        and doc.has_permission("cancel")
-        and doc.has_permission("delete"),
         "can_create_return": doc.docstatus == 1
         and doc.status == STATUS_PENDING_RETURN
         and user_has_role(RETURN_ROLES)
@@ -1332,17 +1326,3 @@ def send_booking_notification(doc, roles=None, employee_id=None, subject="", mes
                 }).insert(ignore_permissions=True)
     except Exception:
         frappe.log_error(frappe.get_traceback(), "Mu Booking Internal Notification Error")
-
-
-@frappe.whitelist()
-def cancel_and_delete_booking(name):
-    """Cancel a submitted Party Booking (if needed) and permanently delete it."""
-    doc = frappe.get_doc("Party Booking", name)
-    if doc.docstatus == 1:
-        doc.check_permission("cancel")
-        if not user_has_role(CANCEL_ROLES):
-            frappe.throw(_("Only the Booking Officer can cancel a booking."), frappe.PermissionError)
-        doc.cancel()
-    doc.check_permission("delete")
-    frappe.delete_doc("Party Booking", name)
-    return {"status": "deleted", "name": name}

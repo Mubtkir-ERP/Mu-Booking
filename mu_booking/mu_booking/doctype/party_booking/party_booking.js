@@ -644,60 +644,6 @@ function render_action_buttons(frm) {
 				"btn-danger"
 			);
 		}
-
-		if (r.can_cancel_and_delete) {
-			add_styled_button(
-				frm,
-				__("Cancel & Delete"),
-				() => {
-					frappe.confirm(
-						__("Are you sure you want to cancel and permanently delete this booking?"),
-						() => {
-							frappe
-								.xcall(
-									"mu_booking.mu_booking.doctype.party_booking.party_booking.cancel_and_delete_booking",
-									{ name: frm.doc.name }
-								)
-								.then(() => {
-									frappe.show_alert({
-										message: __("Booking cancelled and deleted."),
-										indicator: "green",
-									});
-									frappe.set_route("List", "Party Booking");
-								});
-						}
-					);
-				},
-				"btn-danger"
-			);
-		}
-
-		if (r.can_delete) {
-			add_styled_button(
-				frm,
-				__("Delete Booking"),
-				() => {
-					frappe.confirm(
-						__("Are you sure you want to permanently delete this booking?"),
-						() => {
-							frappe
-								.xcall("frappe.client.delete", {
-									doctype: "Party Booking",
-									name: frm.doc.name,
-								})
-								.then(() => {
-									frappe.show_alert({
-										message: __("Booking deleted."),
-										indicator: "green",
-									});
-									frappe.set_route("List", "Party Booking");
-								});
-						}
-					);
-				},
-				"btn-danger"
-			);
-		}
 	});
 }
 
